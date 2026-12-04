@@ -18,9 +18,12 @@ package uk.gov.hmrc.cispayepenaltiesandappeals.config
 
 import javax.inject.{Inject, Singleton}
 import play.api.Configuration
+import uk.gov.hmrc.play.bootstrap.config.ServicesConfig
 
 @Singleton
-class AppConfig @Inject()(config: Configuration):
+class AppConfig @Inject()(
+                           config: Configuration,
+                           servicesConfig: ServicesConfig):
 
   val appName: String = config.get[String]("appName")
   
@@ -30,3 +33,8 @@ class AppConfig @Inject()(config: Configuration):
   val defaultBrowserIntervalMs: Long = config.get[Long]("client-list.defaultBrowserIntervalMs")
 
   val defaultBusinessIntervalsMs: Seq[Long] = config.get[Seq[Long]]("client-list.defaultBusinessIntervalsMs")
+
+  val chrisBaseUrl: String = servicesConfig.baseUrl("chris")
+
+  lazy val chrisFormXsds: Map[String, String] =
+    config.getOptional[Map[String, String]]("chrisXsdValidation").getOrElse(Map.empty)
