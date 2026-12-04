@@ -25,6 +25,7 @@ import uk.gov.hmrc.auth.core.retrieve.v2.Retrievals
 import uk.gov.hmrc.cispayepenaltiesandappeals.models.auth.IdentifierRequest
 import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.play.http.HeaderCarrierConverter
+import uk.gov.hmrc.auth.core.retrieve.{Credentials, ~}
 
 import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
@@ -41,10 +42,11 @@ class AuthenticatedIdentifierAction @Inject()(
 
     authorised()
       .retrieve(
-        Retrievals.affinityGroup
+        Retrievals.affinityGroup and
+        Retrievals.credentials
       ) {
-        case Some(Organisation) =>
-          block(IdentifierRequest(request, Organisation))
+        case Some(Organisation) ~ Some(Credentials(credId, _)) =>
+          block(IdentifierRequest(request, Organisation, credId))
         case _ =>
           throw InternalError("Authentication error: expected affinity group not found")
 

@@ -45,7 +45,9 @@ trait ApplicationWithWiremock
       "microservice.services.cis-paye-penalties-and-appeals-stub.host" -> WireMockConstants.stubHost,
       "features.stub-rds-datacache-enabled" -> stubEnabled,
       "microservice.services.client-exchange-proxy.host" -> WireMockConstants.stubHost,
-      "microservice.services.client-exchange-proxy.port" -> WireMockConstants.stubPort
+      "microservice.services.client-exchange-proxy.port" -> WireMockConstants.stubPort,
+      "microservice.services.chris.host" -> WireMockConstants.stubHost,
+      "microservice.services.chris.port" -> WireMockConstants.stubPort
     )
   }
 

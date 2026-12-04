@@ -27,9 +27,10 @@ import scala.concurrent.{ExecutionContext, Future}
 class FakeIdentifierAction @Inject()(bodyParsers: PlayBodyParsers) extends IdentifierAction {
   
   private val AffinityGroup: AffinityGroup = Organisation
+  private val credId = "cred123"
 
   override def invokeBlock[A](request: Request[A], block: IdentifierRequest[A] => Future[Result]): Future[Result] =
-    block(IdentifierRequest(request, AffinityGroup))
+    block(IdentifierRequest(request, AffinityGroup, credId))
 
   override def parser: BodyParser[AnyContent] =
     bodyParsers.default

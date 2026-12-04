@@ -1,0 +1,167 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="http://www.hmrc.gov.uk/iforms-channel/submission/envelope/request/1" targetNamespace="http://www.hmrc.gov.uk/iforms-channel/submission/envelope/request/1" elementFormDefault="qualified" attributeFormDefault="unqualified" version="0.3">
+    <!-- added the import to ensure that the body is validated correctly too -->
+    <xs:import namespace="http://www.hmrc.gov.uk/online/business-registration/1" schemaLocation="business-registration.xsd" />
+    <xs:import namespace="http://www.hmrc.gov.uk/iforms-channel/shortform/1" schemaLocation="shortforms.xsd" />
+    <xs:element name="Envelope">
+        <xs:annotation>
+            <xs:documentation>Root element of the iForm sumission.</xs:documentation>
+        </xs:annotation>
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element ref="Header"/>
+                <xs:element ref="Body"/>
+                <xs:element ref="Attachments" minOccurs="0"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+    <xs:element name="Header">
+        <xs:annotation>
+            <xs:documentation>This is  iChannel header element that contains additional submission data e.g. MIS tracking.</xs:documentation>
+        </xs:annotation>
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element ref="Client" minOccurs="0"/>
+                <xs:element name="Submitter">
+                    <xs:complexType>
+                        <xs:sequence>
+                            <xs:element name="UserType">
+                                <xs:simpleType>
+                                    <xs:restriction base="xs:string">
+                                        <xs:enumeration value="Agent"/>
+                                        <xs:enumeration value="Other"/>
+                                    </xs:restriction>
+                                </xs:simpleType>
+                            </xs:element>
+                            <xs:element name="EmailAddress" minOccurs="0">
+                                <xs:simpleType>
+                                    <xs:restriction base="xs:string">
+                                        <xs:minLength value="1"/>
+                                        <xs:maxLength value="70"/>
+                                        <xs:pattern value="[A-Za-z0-9\.\-_]{1,64}@[A-Za-z0-9\.\-_]{1,64}"/>
+                                    </xs:restriction>
+                                </xs:simpleType>
+                            </xs:element>
+                            <xs:element name="CredentialID" minOccurs="0">
+                                <xs:simpleType>
+                                    <xs:restriction base="xs:string">
+                                        <xs:minLength value="1"/>
+                                        <xs:maxLength value="38"/>
+                                    </xs:restriction>
+                                </xs:simpleType>
+                            </xs:element>
+                        </xs:sequence>
+                    </xs:complexType>
+                </xs:element>
+                <xs:element name="Language">
+                    <xs:simpleType>
+                        <xs:restriction base="xs:string">
+                            <xs:enumeration value="eng"/>
+                        </xs:restriction>
+                    </xs:simpleType>
+                </xs:element>
+                <xs:element name="DateCreated" type="xs:dateTime"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+    <xs:element name="Body">
+        <xs:annotation>
+            <xs:documentation>Contains iForm XML data. The content needs to conform to a specific iForm schema.</xs:documentation>
+        </xs:annotation>
+        <xs:complexType>
+            <xs:sequence>
+                <xs:any namespace="##any"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+    <xs:element name="Attachments">
+        <xs:annotation>
+            <xs:documentation>List of attachements associated with the iForm XML contained in the Body element.</xs:documentation>
+        </xs:annotation>
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element ref="Attachment" maxOccurs="unbounded"/>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+    <xs:element name="Attachment">
+        <xs:annotation>
+            <xs:documentation>A single attachement as a BASE64 encoded value.</xs:documentation>
+        </xs:annotation>
+        <xs:complexType>
+            <xs:simpleContent>
+                <xs:extension base="xs:base64Binary">
+                    <xs:attribute name="Format" type="xs:string" use="required">
+                        <xs:annotation>
+                            <xs:documentation>The file format e.g. PDF.</xs:documentation>
+                        </xs:annotation>
+                    </xs:attribute>
+                    <xs:attribute name="Filename" use="required">
+                        <xs:annotation>
+                            <xs:documentation>The original filename of the attachment</xs:documentation>
+                        </xs:annotation>
+                        <xs:simpleType>
+                            <xs:restriction base="xs:string">
+                                <!-- Changed from the below to disallow unicode chars PAM-2361 -->
+                                <!-- <xs:pattern value="[^£$#~|€/\\:*&quot;&lt;&gt;]+"/> -->
+                                <xs:pattern value="[ !&quot;%&amp;()+,-.0123456789;=?@ABCDEFGHIJKLMNOPQRSTUVWXYZ\[\]^_`abcdefghijklmnopqrstuvwxyz{}]+"/>
+                            </xs:restriction>
+                        </xs:simpleType>
+                    </xs:attribute>
+                </xs:extension>
+            </xs:simpleContent>
+        </xs:complexType>
+    </xs:element>
+    <xs:element name="Client">
+        <xs:annotation>
+            <xs:documentation>This element represents information relevant to the request issuer.</xs:documentation>
+        </xs:annotation>
+        <!--This element reflects the MIS Channel MetaData element. Please note that the Channel element  and its child the Vendor one are mandatory in the MIS schema. However, non of them is a leaf element and all their leaf elements are not mandatory. Therefore, there is no reason this element should be required.-->
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="Vendor" minOccurs="0">
+                    <xs:complexType>
+                        <xs:sequence>
+                            <xs:element name="ID" minOccurs="0">
+                                <xs:simpleType>
+                                    <xs:restriction base="xs:integer">
+                                        <xs:pattern value="[0-9]{4}"/>
+                                    </xs:restriction>
+                                </xs:simpleType>
+                            </xs:element>
+                            <xs:element name="Name" minOccurs="0">
+                                <xs:simpleType>
+                                    <xs:restriction base="xs:string">
+                                        <xs:minLength value="1"/>
+                                        <xs:maxLength value="250"/>
+                                    </xs:restriction>
+                                </xs:simpleType>
+                            </xs:element>
+                        </xs:sequence>
+                    </xs:complexType>
+                </xs:element>
+                <xs:element name="Product" minOccurs="0">
+                    <xs:complexType>
+                        <xs:sequence>
+                            <xs:element name="Name" minOccurs="0">
+                                <xs:simpleType>
+                                    <xs:restriction base="xs:string">
+                                        <xs:minLength value="1"/>
+                                        <xs:maxLength value="30"/>
+                                    </xs:restriction>
+                                </xs:simpleType>
+                            </xs:element>
+                            <xs:element name="Version" minOccurs="0">
+                                <xs:simpleType>
+                                    <xs:restriction base="xs:string">
+                                        <xs:minLength value="1"/>
+                                        <xs:maxLength value="30"/>
+                                    </xs:restriction>
+                                </xs:simpleType>
+                            </xs:element>
+                        </xs:sequence>
+                    </xs:complexType>
+                </xs:element>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+</xs:schema>

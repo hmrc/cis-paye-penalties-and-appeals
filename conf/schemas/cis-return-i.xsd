@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  CISPenaltyAppeal.xsd
+  Describes a CIS Penalty Appeal Submission made by Contractor or Agent
+
+  Change History
+  v0.1 - 12/01/2015 - Initial version
+  v0.2 - 22/01/2015 - Removed reason code 22
+  v0.3 - 23/01/2015 - Changed reason codes A and B to C and D as per customer request-->
+<xs:schema xmlns:pas="http://www.hmrc.gov.uk/iforms-channel/cis-penalty-appeal/1" xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="http://www.hmrc.gov.uk/iforms-channel/cis-penalty-appeal/1" elementFormDefault="qualified" attributeFormDefault="unqualified" version="0.2">
+    <xs:element name="CISPenaltyAppeal">
+        <xs:annotation>
+            <xs:documentation>XML Document that describes a CIS Penalty Appeal Submission made by Contractor or Agent</xs:documentation>
+        </xs:annotation>
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="Default">
+                    <xs:annotation>
+                        <xs:documentation>The Default being appealed and the Submitted Appeal Details.</xs:documentation>
+                    </xs:annotation>
+                    <xs:complexType>
+                        <xs:sequence>
+                            <xs:element name="Appeal">
+                                <xs:annotation>
+                                    <xs:documentation>The Employer/Agent Submitted Appeal Details.</xs:documentation>
+                                </xs:annotation>
+                                <xs:complexType>
+                                    <xs:sequence>
+                                        <xs:element name="Appellant">
+                                            <xs:annotation>
+                                                <xs:documentation>Person making the appeal: Contractor or Agent</xs:documentation>
+                                            </xs:annotation>
+                                            <xs:simpleType>
+                                                <xs:restriction base="xs:string">
+                                                    <xs:enumeration value="Contractor" />
+                                                    <xs:enumeration value="Agent" />
+                                                </xs:restriction>
+                                            </xs:simpleType>
+                                        </xs:element>
+                                        <xs:element name="AppealReasonCode">
+                                            <xs:annotation>
+                                                <xs:documentation>Reason for appeal:
+                                                    3 - Death/bereavement
+                                                    5 - Filed on time
+                                                    6 - Fire/flood/natural disaster
+                                                    7 - Ill health
+                                                    8 - IT difficulty
+                                                    13 - Theft/Crime
+                                                    17 - Other
+                                                    18 - I did not pay any subcontractors this month
+                                                    19 - Return hand delivered to local office
+                                                    20 - I am no longer a contractor
+                                                    21 - HMRC website unavailable on 19th of the month
+                                                    22 - Reason Code C
+                                                    23 - Reason Code D</xs:documentation>
+                                            </xs:annotation>
+                                            <xs:simpleType>
+                                                <xs:restriction base="xs:integer">
+                                                    <xs:enumeration value="3" />
+                                                    <xs:enumeration value="5" />
+                                                    <xs:enumeration value="6" />
+                                                    <xs:enumeration value="7" />
+                                                    <xs:enumeration value="8" />
+                                                    <xs:enumeration value="13" />
+                                                    <xs:enumeration value="17" />
+                                                    <xs:enumeration value="18" />
+                                                    <xs:enumeration value="19" />
+                                                    <xs:enumeration value="20" />
+                                                    <xs:enumeration value="21" />
+                                                    <xs:enumeration value="22" />
+                                                    <xs:enumeration value="23" />
+                                                </xs:restriction>
+                                            </xs:simpleType>
+                                        </xs:element>
+                                        <xs:element name="ExcuseDate" type="xs:date" minOccurs="0">
+                                            <xs:annotation>
+                                                <xs:documentation>Submitted by the Contractor /Agent to specify the date they could have filed, or the date they stopped being a Contractor.  Mandatory if the appeal reason code is a reasonable excuse, or they have ceased to be a contractor under the Construction Industry Scheme..</xs:documentation>
+                                            </xs:annotation>
+                                        </xs:element>
+                                        <xs:element name="AdditionalInformation" minOccurs="0">
+                                            <xs:annotation>
+                                                <xs:documentation>Mandatory if AppealReasonCode requires Additional Information, otherwise optionally submitted.</xs:documentation>
+                                            </xs:annotation>
+                                            <xs:simpleType>
+                                                <xs:restriction base="xs:string">
+                                                    <xs:maxLength value="1000" />
+                                                </xs:restriction>
+                                            </xs:simpleType>
+                                        </xs:element>
+                                    </xs:sequence>
+                                </xs:complexType>
+                            </xs:element>
+                        </xs:sequence>
+                        <xs:attribute name="UniqueID" use="required">
+                            <xs:annotation>
+                                <xs:documentation>Unique Identifier of the Default being appealed.</xs:documentation>
+                            </xs:annotation>
+                            <xs:simpleType>
+                                <xs:restriction base="xs:string">
+                                    <xs:length value="9" />
+                                </xs:restriction>
+                            </xs:simpleType>
+                        </xs:attribute>
+                        <xs:attribute name="PenaltyType" use="required">
+                            <xs:annotation>
+                                <xs:documentation>Enumerated Penalty Types:
+                                    C - CIS Late Filing Penalty
+                                </xs:documentation>
+                            </xs:annotation>
+                            <xs:simpleType>
+                                <xs:restriction base="xs:string">
+                                    <xs:length value="1" />
+                                    <xs:enumeration value="C" />
+                                </xs:restriction>
+                            </xs:simpleType>
+                        </xs:attribute>
+                    </xs:complexType>
+                </xs:element>
+            </xs:sequence>
+        </xs:complexType>
+    </xs:element>
+</xs:schema>
