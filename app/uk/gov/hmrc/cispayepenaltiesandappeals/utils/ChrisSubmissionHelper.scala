@@ -27,12 +27,16 @@ object ChrisSubmissionHelper:
   private val vendorId = "9998"
   private val vendorName = "vendorName"
 
+  private val validAppellantTypes = Set("Agent", "Contractor")
+  private val validReasonCodes = Set("3", "5", "6", "7", "8", "13", "17", "18", "19", "20", "21", "22", "23")
+
   def toXml(
            submission: SubmitAppealRequest,
            userType: String,
            credentialId: String,
            submitTimestamp: Instant
            ): Elem = {
+    validate(submission)
     XmlEncoder.one("Envelope", namespace = Some("http://www.hmrc.gov.uk/iforms-channel/submission/envelope/request/1"))(
       XmlEncoder.one("Header")(
         XmlEncoder.one("Client")(
@@ -51,6 +55,25 @@ object ChrisSubmissionHelper:
           XmlEncoder.field("DateCreated")(submitTimestamp)
       ) ++ XmlEncoder.one("Body")(pasReturn(submission))
     )
+  }
+
+  private def validate(s: SubmitAppealRequest): Unit = {
+    val errors: List[String] = List(
+      Option.when(!validAppellantTypes.contains(s.appellantType))(
+        s"appellantType must be 'Agent' or 'Contractor': appellantType = ${s.appellantType})"
+      ),
+      Option.when(!validReasonCodes.contains(s.reasonCode))(
+        s"reasonCode must be one of ${validReasonCodes.toSeq.sorted.mkString(", ")}: reasonCode = ${s.reasonCode}"
+      ),
+      s.additionalInformation
+        .filter(_.length > 1000)
+        .map(info => s"additionalInformation exceeds max length of 1000 characters: additionalInformation = ${info.length}"),
+      Option.when(s.penaltyId < 100000000L || s.penaltyId > 999999999L)(
+        s"penaltyId must be 9 digits exactly: penaltyId = ${s.penaltyId}"
+      )
+    ).flatten
+
+    require(errors.isEmpty, errors.mkString("Invalid Submission: ", "; ", ""))
   }
 
   private def pasReturn(submission: SubmitAppealRequest): Elem = {
@@ -73,5 +96,4 @@ object ChrisSubmissionHelper:
         )
       )
     )
-}
-
+  }
