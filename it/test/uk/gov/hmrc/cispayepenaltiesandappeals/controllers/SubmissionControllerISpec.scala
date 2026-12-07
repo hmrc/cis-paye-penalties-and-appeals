@@ -18,7 +18,7 @@ package uk.gov.hmrc.cispayepenaltiesandappeals.controllers
 
 import org.scalatestplus.play.guice.GuiceOneServerPerSuite
 import play.api.http.Status
-import play.api.http.Status.{FORBIDDEN, INTERNAL_SERVER_ERROR, OK}
+import play.api.http.Status.{FORBIDDEN, OK}
 import play.api.libs.json.Json
 import play.api.libs.ws.JsonBodyWritables.writeableOf_JsValue
 import uk.gov.hmrc.cispayepenaltiesandappeals.base.BaseSpec
@@ -90,7 +90,7 @@ class SubmissionControllerISpec extends BaseSpec
         result.status shouldBe OK
       }
 
-      "return a 500:INTERNAL_SERVER_ERROR:: authorised valid request with invalid xsd (8 digit penaltyID)" in {
+      "return a 403:FORBIDDEN:: authorised valid request with invalid xsd (8 digit penaltyID)" in {
         stubAuthorised()
         stubSubmitAppealResponse()
         stubCreateAppealResponse()
@@ -100,7 +100,7 @@ class SubmissionControllerISpec extends BaseSpec
           .withHttpHeaders("Authorization" -> "Bearer123")
           .post(jsonBody)
 
-        result.status shouldBe INTERNAL_SERVER_ERROR
+        result.status shouldBe FORBIDDEN
       }
 
       "return a 403:Forbidden:: unauthorised request" in {
