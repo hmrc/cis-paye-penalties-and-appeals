@@ -45,9 +45,13 @@ class SubmissionController @Inject()(
             .map { result =>
               Ok(Json.toJson(result))
             }
-            .recover { case t =>
-              logger.error("[SubmissionController][submitCisPenalty] failed", t)
-              InternalServerError(Json.obj("message" -> "Unexpected error"))
+            .recover {
+              case e: IllegalArgumentException =>
+                logger.error("[SubmissionController][submitCisPenalty] failed", e)
+                BadRequest(Json.obj("error" -> e.getMessage))
+              case t =>
+                logger.error("[SubmissionController][submitCisPenalty] failed", t)
+                InternalServerError(Json.obj("message" -> "Unexpected error"))
             }
       )
   }

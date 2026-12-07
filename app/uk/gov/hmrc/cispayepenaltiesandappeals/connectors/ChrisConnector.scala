@@ -30,6 +30,7 @@ import uk.gov.hmrc.http.client.HttpClientV2
 import java.time.Instant
 import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
+import scala.util.Try
 import scala.xml.{Elem, XML}
 
 class ChrisConnector @Inject()(http: HttpClientV2,
@@ -41,11 +42,16 @@ class ChrisConnector @Inject()(http: HttpClientV2,
   
   private val url = url"${appConfig.chrisBaseUrl}/iforms-channel/form/cis-penaltyappeal-i/version/1"
   
-  def submitCisAppeal(submitAppealRequest: SubmitAppealRequest, userType: String, credentialId: String)(implicit hc: HeaderCarrier): Future[ChrisSubmissionResponse] =
-    submit(
-      returnForm,
-      ChrisSubmissionHelper.toXml(submitAppealRequest, userType, credentialId, Instant.now())
-    )
+  def submitCisAppeal(submitAppealRequest: SubmitAppealRequest, userType: String, credentialId: String)(implicit hc: HeaderCarrier): Future[ChrisSubmissionResponse] = {
+    Future.fromTry(
+      Try(ChrisSubmissionHelper.toXml(submitAppealRequest, userType, credentialId, Instant.now()))
+    ).flatMap { xmlPayload =>
+      submit(
+        returnForm,
+        xmlPayload
+      )
+    }
+  }
 
   private def submit(form: String, body: Elem)(implicit hc: HeaderCarrier): Future[ChrisSubmissionResponse] = {
     xmlValidator.validate(form, body) match {
