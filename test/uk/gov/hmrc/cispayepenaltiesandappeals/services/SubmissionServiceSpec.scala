@@ -18,6 +18,7 @@ package uk.gov.hmrc.cispayepenaltiesandappeals.services
 
 import org.mockito.ArgumentMatchers.{any, eq as eqTo}
 import org.mockito.Mockito.*
+import uk.gov.hmrc.auth.core.AffinityGroup
 import uk.gov.hmrc.cispayepenaltiesandappeals.base.SpecBase
 import uk.gov.hmrc.cispayepenaltiesandappeals.connectors.{ChrisConnector, RdsDataCacheConnector}
 import uk.gov.hmrc.cispayepenaltiesandappeals.models.*
@@ -56,31 +57,32 @@ final class SubmissionServiceSpec extends SpecBase {
       val createCisAppealResponse = CreateAppealResponse(created = true)
 
       val credentialId = "cred-1234567890"
+      val userType = "Other"
 
       "must delegate to connector (happy path)" in new BaseSetup {
-        when(chrisConnector.submitCisAppeal(eqTo(submitCisAppealRequest()), eqTo(credentialId))(any[HeaderCarrier]))
+        when(chrisConnector.submitCisAppeal(eqTo(submitCisAppealRequest()), eqTo(userType), eqTo(credentialId))(any[HeaderCarrier]))
           .thenReturn(Future.successful(chrisSubmissionResponse))
         when(rdsConnector.createCisAppeal(eqTo(createCisAppealRequest()))(any[HeaderCarrier]))
           .thenReturn(Future.successful(createCisAppealResponse))
 
-        val result: SubmitAppealResponse = service.submitCisAppeal(submitCisAppealRequest(), credentialId).futureValue
+        val result: SubmitAppealResponse = service.submitCisAppeal(submitCisAppealRequest(), AffinityGroup.Organisation, credentialId).futureValue
         result mustBe submitCisAppealResponse
 
-        verify(chrisConnector).submitCisAppeal(eqTo(submitCisAppealRequest()), eqTo(credentialId))(any[HeaderCarrier])
+        verify(chrisConnector).submitCisAppeal(eqTo(submitCisAppealRequest()), eqTo(userType), eqTo(credentialId))(any[HeaderCarrier])
         verifyNoMoreInteractions(chrisConnector)
         verify(rdsConnector).createCisAppeal(eqTo(createCisAppealRequest()))(any[HeaderCarrier])
         verifyNoMoreInteractions(rdsConnector)
       }
 
       "must call connector exactly once per request" in new BaseSetup {
-        when(chrisConnector.submitCisAppeal(eqTo(submitCisAppealRequest()), eqTo(credentialId))(any[HeaderCarrier]))
+        when(chrisConnector.submitCisAppeal(eqTo(submitCisAppealRequest()), eqTo(userType), eqTo(credentialId))(any[HeaderCarrier]))
           .thenReturn(Future.successful(chrisSubmissionResponse))
         when(rdsConnector.createCisAppeal(eqTo(createCisAppealRequest()))(any[HeaderCarrier]))
           .thenReturn(Future.successful(createCisAppealResponse))
 
-        service.submitCisAppeal(submitCisAppealRequest(), credentialId).futureValue
+        service.submitCisAppeal(submitCisAppealRequest(), AffinityGroup.Organisation, credentialId).futureValue
 
-        verify(chrisConnector, times(1)).submitCisAppeal(eqTo(submitCisAppealRequest()), eqTo(credentialId))(any[HeaderCarrier])
+        verify(chrisConnector, times(1)).submitCisAppeal(eqTo(submitCisAppealRequest()), eqTo(userType), eqTo(credentialId))(any[HeaderCarrier])
         verifyNoMoreInteractions(chrisConnector)
         verify(rdsConnector, times(1)).createCisAppeal(eqTo(createCisAppealRequest()))(any[HeaderCarrier])
         verifyNoMoreInteractions(rdsConnector)
@@ -95,24 +97,24 @@ final class SubmissionServiceSpec extends SpecBase {
         val createRequest2: CreateAppealRequest = createCisAppealRequest(penaltyId = 100000002L)
         val createRequest3: CreateAppealRequest = createCisAppealRequest(penaltyId = 100000003L)
 
-        when(chrisConnector.submitCisAppeal(eqTo(request1), eqTo(credentialId))(any[HeaderCarrier]))
+        when(chrisConnector.submitCisAppeal(eqTo(request1), eqTo(userType), eqTo(credentialId))(any[HeaderCarrier]))
           .thenReturn(Future.successful(chrisSubmissionResponse))
         when(rdsConnector.createCisAppeal(eqTo(createRequest1))(any[HeaderCarrier]))
           .thenReturn(Future.successful(createCisAppealResponse))
-        when(chrisConnector.submitCisAppeal(eqTo(request2), eqTo(credentialId))(any[HeaderCarrier]))
+        when(chrisConnector.submitCisAppeal(eqTo(request2), eqTo(userType), eqTo(credentialId))(any[HeaderCarrier]))
           .thenReturn(Future.successful(chrisSubmissionResponse))
         when(rdsConnector.createCisAppeal(eqTo(createRequest2))(any[HeaderCarrier]))
           .thenReturn(Future.successful(createCisAppealResponse))
-        when(chrisConnector.submitCisAppeal(eqTo(request3), eqTo(credentialId))(any[HeaderCarrier]))
+        when(chrisConnector.submitCisAppeal(eqTo(request3), eqTo(userType), eqTo(credentialId))(any[HeaderCarrier]))
           .thenReturn(Future.successful(chrisSubmissionResponse))
         when(rdsConnector.createCisAppeal(eqTo(createRequest3))(any[HeaderCarrier]))
           .thenReturn(Future.successful(createCisAppealResponse))
 
-        service.submitCisAppeal(request1, credentialId).futureValue mustBe submitCisAppealResponse
-        service.submitCisAppeal(request2, credentialId).futureValue mustBe submitCisAppealResponse
-        service.submitCisAppeal(request3, credentialId).futureValue mustBe submitCisAppealResponse
+        service.submitCisAppeal(request1, AffinityGroup.Organisation, credentialId).futureValue mustBe submitCisAppealResponse
+        service.submitCisAppeal(request2, AffinityGroup.Organisation, credentialId).futureValue mustBe submitCisAppealResponse
+        service.submitCisAppeal(request3, AffinityGroup.Organisation, credentialId).futureValue mustBe submitCisAppealResponse
 
-        verify(chrisConnector, times(3)).submitCisAppeal(any[SubmitAppealRequest], any[String])(any[HeaderCarrier])
+        verify(chrisConnector, times(3)).submitCisAppeal(any[SubmitAppealRequest], any[String], any[String])(any[HeaderCarrier])
         verifyNoMoreInteractions(chrisConnector)
         verify(rdsConnector, times(3)).createCisAppeal(any[CreateAppealRequest])(any[HeaderCarrier])
         verifyNoMoreInteractions(rdsConnector)
@@ -121,28 +123,28 @@ final class SubmissionServiceSpec extends SpecBase {
       "must propagate failures from Chris connector" in new BaseSetup {
         val boom = UpstreamErrorResponse("Service unavailable", 503)
 
-        when(chrisConnector.submitCisAppeal(eqTo(submitCisAppealRequest()), eqTo(credentialId))(any[HeaderCarrier]))
+        when(chrisConnector.submitCisAppeal(eqTo(submitCisAppealRequest()), eqTo(userType), eqTo(credentialId))(any[HeaderCarrier]))
           .thenReturn(Future.failed(boom))
 
-        val ex: Throwable = service.submitCisAppeal(submitCisAppealRequest(), credentialId).failed.futureValue
+        val ex: Throwable = service.submitCisAppeal(submitCisAppealRequest(), AffinityGroup.Organisation, credentialId).failed.futureValue
         ex mustBe boom
 
-        verify(chrisConnector).submitCisAppeal(eqTo(submitCisAppealRequest()), eqTo(credentialId))(any[HeaderCarrier])
+        verify(chrisConnector).submitCisAppeal(eqTo(submitCisAppealRequest()), eqTo(userType), eqTo(credentialId))(any[HeaderCarrier])
         verifyNoMoreInteractions(chrisConnector)
       }
 
       "must propagate failures from Rds connector" in new BaseSetup {
         val boom = UpstreamErrorResponse("Service unavailable", 503)
 
-        when(chrisConnector.submitCisAppeal(eqTo(submitCisAppealRequest()), eqTo(credentialId))(any[HeaderCarrier]))
+        when(chrisConnector.submitCisAppeal(eqTo(submitCisAppealRequest()), eqTo(userType), eqTo(credentialId))(any[HeaderCarrier]))
           .thenReturn(Future.successful(chrisSubmissionResponse))
         when(rdsConnector.createCisAppeal(eqTo(createCisAppealRequest()))(any[HeaderCarrier]))
           .thenReturn(Future.failed(boom))
 
-        val ex: Throwable = service.submitCisAppeal(submitCisAppealRequest(), credentialId).failed.futureValue
+        val ex: Throwable = service.submitCisAppeal(submitCisAppealRequest(), AffinityGroup.Organisation, credentialId).failed.futureValue
         ex mustBe boom
 
-        verify(chrisConnector).submitCisAppeal(eqTo(submitCisAppealRequest()), eqTo(credentialId))(any[HeaderCarrier])
+        verify(chrisConnector).submitCisAppeal(eqTo(submitCisAppealRequest()), eqTo(userType), eqTo(credentialId))(any[HeaderCarrier])
         verifyNoMoreInteractions(chrisConnector)
         verify(rdsConnector).createCisAppeal(eqTo(createCisAppealRequest()))(any[HeaderCarrier])
         verifyNoMoreInteractions(rdsConnector)
@@ -151,28 +153,28 @@ final class SubmissionServiceSpec extends SpecBase {
       "must propagate Runtime failures from Chris connector" in new BaseSetup {
         val boom = new RuntimeException("Connection failed")
 
-        when(chrisConnector.submitCisAppeal(eqTo(submitCisAppealRequest()), eqTo(credentialId))(any[HeaderCarrier]))
+        when(chrisConnector.submitCisAppeal(eqTo(submitCisAppealRequest()), eqTo(userType), eqTo(credentialId))(any[HeaderCarrier]))
           .thenReturn(Future.failed(boom))
 
-        val ex: Throwable = service.submitCisAppeal(submitCisAppealRequest(), credentialId).failed.futureValue
+        val ex: Throwable = service.submitCisAppeal(submitCisAppealRequest(), AffinityGroup.Organisation, credentialId).failed.futureValue
         ex mustBe boom
 
-        verify(chrisConnector).submitCisAppeal(eqTo(submitCisAppealRequest()), eqTo(credentialId))(any[HeaderCarrier])
+        verify(chrisConnector).submitCisAppeal(eqTo(submitCisAppealRequest()), eqTo(userType), eqTo(credentialId))(any[HeaderCarrier])
         verifyNoMoreInteractions(chrisConnector)
       }
 
       "must propagate Runtime failures from Rds connector" in new BaseSetup {
         val boom = new RuntimeException("Connection failed")
 
-        when(chrisConnector.submitCisAppeal(eqTo(submitCisAppealRequest()), eqTo(credentialId))(any[HeaderCarrier]))
+        when(chrisConnector.submitCisAppeal(eqTo(submitCisAppealRequest()), eqTo(userType), eqTo(credentialId))(any[HeaderCarrier]))
           .thenReturn(Future.successful(chrisSubmissionResponse))
         when(rdsConnector.createCisAppeal(eqTo(createCisAppealRequest()))(any[HeaderCarrier]))
           .thenReturn(Future.failed(boom))
 
-        val ex: Throwable = service.submitCisAppeal(submitCisAppealRequest(), credentialId).failed.futureValue
+        val ex: Throwable = service.submitCisAppeal(submitCisAppealRequest(), AffinityGroup.Organisation, credentialId).failed.futureValue
         ex mustBe boom
 
-        verify(chrisConnector).submitCisAppeal(eqTo(submitCisAppealRequest()), eqTo(credentialId))(any[HeaderCarrier])
+        verify(chrisConnector).submitCisAppeal(eqTo(submitCisAppealRequest()), eqTo(userType), eqTo(credentialId))(any[HeaderCarrier])
         verifyNoMoreInteractions(chrisConnector)
         verify(rdsConnector).createCisAppeal(eqTo(createCisAppealRequest()))(any[HeaderCarrier])
         verifyNoMoreInteractions(rdsConnector)

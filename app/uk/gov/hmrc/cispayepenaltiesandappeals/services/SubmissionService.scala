@@ -16,6 +16,8 @@
 
 package uk.gov.hmrc.cispayepenaltiesandappeals.services
 
+import uk.gov.hmrc.auth.core.AffinityGroup
+import uk.gov.hmrc.auth.core.AffinityGroup.{Agent, Organisation}
 import uk.gov.hmrc.cispayepenaltiesandappeals.connectors.{ChrisConnector, RdsDataCacheConnector}
 import uk.gov.hmrc.cispayepenaltiesandappeals.models.*
 import uk.gov.hmrc.http.HeaderCarrier
@@ -29,13 +31,19 @@ class SubmissionService @Inject()(
                             rdsDataCacheConnector: RdsDataCacheConnector,
                           )(implicit ec: ExecutionContext) {
 
-  def submitCisAppeal(request: SubmitAppealRequest, credentialId: String)
-                     (implicit hc: HeaderCarrier): Future[SubmitAppealResponse] =
+  def submitCisAppeal(request: SubmitAppealRequest, affinityGroup: AffinityGroup, credentialId: String)
+                     (implicit hc: HeaderCarrier): Future[SubmitAppealResponse] = {
+    val userType = affinityGroup match {
+      case Agent => "Agent"
+      case Organisation => "Other"
+    }
+    
     chrisConnector
-      .submitCisAppeal(request, credentialId)
+      .submitCisAppeal(request, userType, credentialId)
       .flatMap { chrisResponse =>
         rdsDataCacheConnector.createCisAppeal(CreateAppealRequest(request.penaltyId)).map(_ => toResult(chrisResponse))
       }
+  }
 
   private def toResult(response: ChrisSubmissionResponse): SubmitAppealResponse =
     SubmitAppealResponse(response.acknowledgementReference, response.submissionTimestamp)

@@ -29,6 +29,7 @@ object ChrisSubmissionHelper:
 
   def toXml(
            submission: SubmitAppealRequest,
+           userType: String,
            credentialId: String,
            submitTimestamp: Instant
            ): Elem = {
@@ -43,10 +44,9 @@ object ChrisSubmissionHelper:
             )
         ) ++
           XmlEncoder.one("Submitter")(
-            XmlEncoder.field("UserType")("Other") ++
+            XmlEncoder.field("UserType")(userType) ++
               XmlEncoder.field("CredentialID")(credentialId)
           ) ++
-          // envelope XSD only allows "eng"; the return's MetaData carries the real language
           XmlEncoder.field("Language")("eng") ++
           XmlEncoder.field("DateCreated")(submitTimestamp)
       ) ++ XmlEncoder.one("Body")(pasReturn(submission))

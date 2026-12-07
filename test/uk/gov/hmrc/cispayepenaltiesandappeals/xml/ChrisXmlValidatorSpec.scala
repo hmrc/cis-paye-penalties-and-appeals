@@ -24,8 +24,6 @@ import play.api.Configuration
 import uk.gov.hmrc.cispayepenaltiesandappeals.config.AppConfig
 import uk.gov.hmrc.play.bootstrap.config.ServicesConfig
 
-import java.time.Instant
-
 class ChrisXmlValidatorSpec extends AnyWordSpec with Matchers with OptionValues {
 
   private def validator(xsdValidation: String): ChrisXmlValidator = {

@@ -41,10 +41,10 @@ class ChrisConnector @Inject()(http: HttpClientV2,
   
   private val url = url"${appConfig.chrisBaseUrl}/iforms-channel/form/cis-penaltyappeal-i/version/1"
   
-  def submitCisAppeal(submitAppealRequest: SubmitAppealRequest, credentialId: String)(implicit hc: HeaderCarrier): Future[ChrisSubmissionResponse] =
+  def submitCisAppeal(submitAppealRequest: SubmitAppealRequest, userType: String, credentialId: String)(implicit hc: HeaderCarrier): Future[ChrisSubmissionResponse] =
     submit(
       returnForm,
-      ChrisSubmissionHelper.toXml(submitAppealRequest, credentialId, Instant.now())
+      ChrisSubmissionHelper.toXml(submitAppealRequest, userType, credentialId, Instant.now())
     )
 
   private def submit(form: String, body: Elem)(implicit hc: HeaderCarrier): Future[ChrisSubmissionResponse] = {

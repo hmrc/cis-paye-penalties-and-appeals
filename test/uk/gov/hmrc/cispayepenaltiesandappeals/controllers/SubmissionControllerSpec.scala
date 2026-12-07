@@ -22,6 +22,7 @@ import play.api.http.Status.*
 import play.api.libs.json.Json
 import play.api.mvc.Result
 import play.api.test.Helpers.{contentAsJson, status}
+import uk.gov.hmrc.auth.core.AffinityGroup
 import uk.gov.hmrc.cispayepenaltiesandappeals.base.SpecBase
 import uk.gov.hmrc.cispayepenaltiesandappeals.models.*
 import uk.gov.hmrc.cispayepenaltiesandappeals.services.{CisService, SubmissionService}
@@ -46,14 +47,14 @@ class SubmissionControllerSpec extends SpecBase {
       )
 
       "return OK with response when service returns successfully" in new BaseSetup {
-        when(mockSubmissionService.submitCisAppeal(eqTo(testRequest), any[String])(any[HeaderCarrier]))
+        when(mockSubmissionService.submitCisAppeal(eqTo(testRequest), any[AffinityGroup], any[String])(any[HeaderCarrier]))
           .thenReturn(Future.successful(expectedResponse))
 
         val result: Future[Result] = controller.submitCisAppeal()(fakeRequest.withBody(Json.toJson(testRequest)))
 
         status(result) mustBe OK
         contentAsJson(result) mustBe Json.toJson(expectedResponse)
-        verify(mockSubmissionService).submitCisAppeal(eqTo(testRequest), any[String])(any[HeaderCarrier])
+        verify(mockSubmissionService).submitCisAppeal(eqTo(testRequest), any[AffinityGroup], any[String])(any[HeaderCarrier])
       }
 
       "return BAD_REQUEST with message when given an invalid json body" in new BaseSetup {
@@ -72,7 +73,7 @@ class SubmissionControllerSpec extends SpecBase {
       }
 
       "return 500 Unexpected error on unknown exception" in new BaseSetup {
-        when(mockSubmissionService.submitCisAppeal(any[SubmitAppealRequest], any[String])(any[HeaderCarrier]))
+        when(mockSubmissionService.submitCisAppeal(any[SubmitAppealRequest], any[AffinityGroup], any[String])(any[HeaderCarrier]))
           .thenReturn(Future.failed(new RuntimeException("unexpected")))
 
         val result: Future[Result] = controller.submitCisAppeal()(fakeRequest.withBody(Json.toJson(testRequest)))

@@ -41,7 +41,7 @@ class SubmissionController @Inject()(
           Future.successful(BadRequest(Json.obj("message" -> "Invalid payload", "errors" -> JsError.toJson(errs)))),
         body =>
           service
-            .submitCisAppeal(body, request.credentialId)
+            .submitCisAppeal(body, request.affinityGroup, request.credentialId)
             .map { result =>
               Ok(Json.toJson(result))
             }

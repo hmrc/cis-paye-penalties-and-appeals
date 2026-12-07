@@ -26,6 +26,7 @@ class ChrisSubmissionHelperSpec extends AnyWordSpec with Matchers {
 
   private val fixedTimestamp = Instant.parse("2026-12-03T17:08:58Z")
   private val credentialId = "cred-1234567890"
+  private val userType = "Other"
 
   private val fullSubmission = SubmitAppealRequest(
     penaltyId             = 123456789L,
@@ -39,7 +40,7 @@ class ChrisSubmissionHelperSpec extends AnyWordSpec with Matchers {
   "ChrisSubmissionHelper.toXml" should {
 
     "build a valid ChRIS envelope with all optional fields populated" in {
-      val xml = ChrisSubmissionHelper.toXml(fullSubmission, credentialId, fixedTimestamp)
+      val xml = ChrisSubmissionHelper.toXml(fullSubmission, userType, credentialId, fixedTimestamp)
 
       xml.label mustBe "Envelope"
       xml.namespace mustBe "http://www.hmrc.gov.uk/iforms-channel/submission/envelope/request/1"
@@ -69,7 +70,7 @@ class ChrisSubmissionHelperSpec extends AnyWordSpec with Matchers {
         additionalInformation = None
       )
 
-      val xml        = ChrisSubmissionHelper.toXml(minimalSubmission, credentialId, fixedTimestamp)
+      val xml        = ChrisSubmissionHelper.toXml(minimalSubmission, userType, credentialId, fixedTimestamp)
       val appealNode = xml \ "Body" \ "CISPenaltyAppeal" \ "Default" \ "Appeal"
 
       (appealNode \ "ExcuseDate") mustBe empty

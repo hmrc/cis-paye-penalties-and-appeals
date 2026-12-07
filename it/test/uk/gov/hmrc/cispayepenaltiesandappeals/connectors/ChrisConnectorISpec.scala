@@ -58,6 +58,7 @@ class ChrisConnectorISpec extends AnyWordSpec
   }
 
   private val credentialId = "cred-1234567890"
+  private val userType = "Other"
 
   // CIS
   "submitCisAppeal" should {
@@ -84,7 +85,7 @@ class ChrisConnectorISpec extends AnyWordSpec
           )
       )
 
-      val result = connector.submitCisAppeal(payload, credentialId).futureValue
+      val result = connector.submitCisAppeal(payload, userType, credentialId).futureValue
 
       result.acknowledgementReference mustBe "ABCDEFGHIJKLMNO"
       result.submissionTimestamp mustBe "2026-09-10T10:00:01Z"
@@ -102,7 +103,7 @@ class ChrisConnectorISpec extends AnyWordSpec
       )
 
       val ex = intercept[Exception] {
-        connector.submitCisAppeal(payload, credentialId).futureValue
+        connector.submitCisAppeal(payload, userType, credentialId).futureValue
       }
       ex.getMessage must include("500")
     }
@@ -119,7 +120,7 @@ class ChrisConnectorISpec extends AnyWordSpec
       )
 
       val ex = intercept[Exception] {
-        connector.submitCisAppeal(payload, credentialId).futureValue
+        connector.submitCisAppeal(payload, userType, credentialId).futureValue
       }
       ex.getMessage must include("400")
     }
@@ -136,7 +137,7 @@ class ChrisConnectorISpec extends AnyWordSpec
       )
 
       val ex = intercept[Exception] {
-        connector.submitCisAppeal(payload, credentialId).futureValue
+        connector.submitCisAppeal(payload, userType, credentialId).futureValue
       }
 
       ex mustBe a[RuntimeException]
