@@ -149,6 +149,9 @@ trait ApplicationWithWiremock
   def stubAuthorisedAgentWithoutEnrolment(): Unit =
     stubPost(postAuthoriseUrl, Status.OK, agentAuthoriseBody(""))
 
+  def stubAuthorisedIndividual(): Unit =
+    stubPost(postAuthoriseUrl, Status.OK, agentAuthoriseBody("").replace("\"Agent\"", "\"Individual\""))
+
   def stubGetInScenario(url: String, scenario: String, fromState: String, toState: Option[String], status: Integer, body: String): StubMapping = {
     val mapping = get(urlEqualTo(url))
       .inScenario(scenario)

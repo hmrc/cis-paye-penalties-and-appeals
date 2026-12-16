@@ -19,4 +19,15 @@ package uk.gov.hmrc.cispayepenaltiesandappeals.models.auth
 import play.api.mvc.{Request, WrappedRequest}
 import uk.gov.hmrc.auth.core.AffinityGroup
 
-case class IdentifierRequest[A](request: Request[A], affinityGroup: AffinityGroup, credentialId: String) extends WrappedRequest[A](request)
+/** Request wrapper produced by [[uk.gov.hmrc.cispayepenaltiesandappeals.controllers.actions.IdentifierAction]].
+  *
+  * @param irAgentId the `IRAgentReference` of the activated `IR-PAYE-AGENT` enrolment when the caller is an agent,
+  *                  otherwise `None`. It comes from the auth token, never from the request body.
+  */
+case class IdentifierRequest[A](request: Request[A],
+                                affinityGroup: AffinityGroup,
+                                credentialId: String,
+                                irAgentId: Option[String] = None) extends WrappedRequest[A](request) {
+
+  def isAgent: Boolean = irAgentId.isDefined
+}

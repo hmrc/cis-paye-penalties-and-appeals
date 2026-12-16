@@ -287,5 +287,58 @@ class ManageCisControllerISpec extends BaseSpec
         result.status shouldBe FORBIDDEN
       }
     }
+
+    "call getCisAppealablePenalties as an agent" when {
+
+      val agentStatusUrl =
+        "/rds-datacache-proxy/pas/agent/clientlist/status?credentialId=credId&serviceName=CIS&gracePeriod=14400"
+      val agentHasClientUrl =
+        "/rds-datacache-proxy/pas/agent/clientlist/clients/status?irAgentId=123456&credentialId=credId&taxOfficeNumber=123&taxOfficeReference=AB456&serviceName=CIS"
+
+      val penaltiesBody = Json.toJson(
+        GetAppealablePenaltiesRequest(
+          hmrcOfficeNumber = "123",
+          schemeReferenceNumber = "AB456",
+          startRow = 1L,
+          endRow = 10L
+        ))
+
+      def post() =
+        wsClient.url(getCisAppealablePenaltiesUrl)
+          .withHttpHeaders("Authorization" -> "Bearer123")
+          .post(penaltiesBody)
+
+      "return a 200:Ok:: agent acts for the client" in {
+        stubAuthorisedAgent()
+        stubGet(agentStatusUrl, OK, """{"status":"Succeeded"}""")
+        stubGet(agentHasClientUrl, OK, """{"hasClient":true}""")
+        stubGetCisAppealablePenaltiesResponse()
+
+        post().status shouldBe OK
+      }
+
+      "return a 403:Forbidden:: agent does not act for the client" in {
+        stubAuthorisedAgent()
+        stubGet(agentStatusUrl, OK, """{"status":"Succeeded"}""")
+        stubGet(agentHasClientUrl, OK, """{"hasClient":false}""")
+        stubGetCisAppealablePenaltiesResponse()
+
+        post().status shouldBe FORBIDDEN
+      }
+
+      "return a 403:Forbidden:: agent has no activated IR-PAYE-AGENT enrolment" in {
+        stubAuthorisedAgentWithoutEnrolment()
+        stubGetCisAppealablePenaltiesResponse()
+
+        post().status shouldBe FORBIDDEN
+      }
+
+      "return a 403:Forbidden:: individual" in {
+        stubAuthorisedIndividual()
+        stubGetCisAppealablePenaltiesResponse()
+
+        post().status shouldBe FORBIDDEN
+      }
+    }
   }
 }

@@ -17,14 +17,15 @@
 package uk.gov.hmrc.cispayepenaltiesandappeals.controllers
 
 import org.mockito.ArgumentMatchers.{any, eq as eqTo}
-import org.mockito.Mockito.{verify, when}
-import play.api.http.Status.{BAD_REQUEST, CREATED, INTERNAL_SERVER_ERROR, NOT_FOUND, OK, SERVICE_UNAVAILABLE}
+import org.mockito.Mockito.{verify, verifyNoInteractions, when}
+import play.api.http.Status.{BAD_REQUEST, CREATED, FORBIDDEN, INTERNAL_SERVER_ERROR, NOT_FOUND, OK, SERVICE_UNAVAILABLE}
 import play.api.libs.json.Json
 import play.api.mvc.Result
 import play.api.test.Helpers.{contentAsJson, status}
 import uk.gov.hmrc.cispayepenaltiesandappeals.base.SpecBase
+import uk.gov.hmrc.cispayepenaltiesandappeals.controllers.actions.FakeAgentIdentifierAction
 import uk.gov.hmrc.cispayepenaltiesandappeals.models.*
-import uk.gov.hmrc.cispayepenaltiesandappeals.services.CisService
+import uk.gov.hmrc.cispayepenaltiesandappeals.services.{AgentAuthorisationService, CisService}
 import uk.gov.hmrc.http.{HeaderCarrier, UpstreamErrorResponse}
 
 import java.time.LocalDate
@@ -276,8 +277,89 @@ class ManageCisControllerSpec extends SpecBase {
     }
   }
 
+  "ManageCisController when called by an agent" - {
+
+    val client = AgentAuthoriseRequest("123", "AB456")
+
+    "return 403 and not call the service when the agent does not act for the client" in new AgentSetup {
+      when(mockAgentAuthorisationService.authoriseCisAgent(any[String], any[String], any[AgentAuthoriseRequest])(any[HeaderCarrier]))
+        .thenReturn(Future.successful(AgentAuthorisationResult.NotAuthorised(AgentAuthorisationResult.NoClientRelationship)))
+
+      val result: Future[Result] =
+        controller.getCisAppealablePenalties()(fakeRequest.withBody(Json.toJson(GetAppealablePenaltiesRequest("123", "AB456", 1L, 10L))))
+
+      status(result) mustBe FORBIDDEN
+      verifyNoInteractions(mockCisService)
+    }
+
+    "call the service when the agent acts for the client" in new AgentSetup {
+      when(mockAgentAuthorisationService.authoriseCisAgent(eqTo("123456"), eqTo("cred-1"), eqTo(client))(any[HeaderCarrier]))
+        .thenReturn(Future.successful(AgentAuthorisationResult.Authorised))
+      when(mockCisService.getCisAppealablePenalties(any[GetAppealablePenaltiesRequest])(any[HeaderCarrier]))
+        .thenReturn(Future.successful(GetAppealablePenaltiesResponse(total = 0, appealablePenalties = List.empty)))
+
+      val result: Future[Result] =
+        controller.getCisAppealablePenalties()(fakeRequest.withBody(Json.toJson(GetAppealablePenaltiesRequest("123", "AB456", 1L, 10L))))
+
+      status(result) mustBe OK
+    }
+
+    "send only the penalty id on to the service when an agent creates an appeal" in new AgentSetup {
+      when(mockAgentAuthorisationService.authoriseCisAgent(eqTo("123456"), eqTo("cred-1"), eqTo(client))(any[HeaderCarrier]))
+        .thenReturn(Future.successful(AgentAuthorisationResult.Authorised))
+      when(mockCisService.createCisAppeal(any[CreateAppealRequest])(any[HeaderCarrier]))
+        .thenReturn(Future.successful(CreateAppealResponse(created = true)))
+
+      val body = Json.obj("penaltyId" -> 1L, "hmrcOfficeNumber" -> "123", "schemeReferenceNumber" -> "AB456")
+      val result: Future[Result] = controller.createCisAppeal()(fakeRequest.withBody(body))
+
+      status(result) mustBe CREATED
+      verify(mockCisService).createCisAppeal(eqTo(CreateAppealRequest(penaltyId = 1L)))(any[HeaderCarrier])
+    }
+
+    "return 400 and not call the service when an agent creates an appeal without naming the client" in new AgentSetup {
+      val result: Future[Result] = controller.createCisAppeal()(fakeRequest.withBody(Json.obj("penaltyId" -> 1L)))
+
+      status(result) mustBe BAD_REQUEST
+      verifyNoInteractions(mockCisService)
+      verifyNoInteractions(mockAgentAuthorisationService)
+    }
+
+    "check access-allowed with a three digit office number" in new AgentSetup {
+      when(mockAgentAuthorisationService.authoriseCisAgent(any[String], any[String], any[AgentAuthoriseRequest])(any[HeaderCarrier]))
+        .thenReturn(Future.successful(AgentAuthorisationResult.Authorised))
+      when(mockCisService.getCisPenaltyAllowed(any[GetPenaltyAllowedRequest])(any[HeaderCarrier]))
+        .thenReturn(Future.successful(GetPenaltyAllowedResponse(allowed = true)))
+
+      val result: Future[Result] =
+        controller.getCisPenaltyAllowed()(fakeRequest.withBody(Json.toJson(GetPenaltyAllowedRequest(12L, "AB456", 1L))))
+
+      status(result) mustBe OK
+      verify(mockAgentAuthorisationService)
+        .authoriseCisAgent(eqTo("123456"), eqTo("cred-1"), eqTo(AgentAuthoriseRequest("012", "AB456")))(any[HeaderCarrier])
+    }
+
+    "return 500, not a pass, when the client check fails upstream" in new AgentSetup {
+      when(mockAgentAuthorisationService.authoriseCisAgent(any[String], any[String], any[AgentAuthoriseRequest])(any[HeaderCarrier]))
+        .thenReturn(Future.failed(new RuntimeException("rds down")))
+
+      val result: Future[Result] =
+        controller.getCisTaxpayer()(fakeRequest.withBody(Json.toJson(GetTaxpayerRequest("123", "AB456"))))
+
+      status(result) mustBe INTERNAL_SERVER_ERROR
+      verifyNoInteractions(mockCisService)
+    }
+  }
+
+  private trait AgentSetup {
+    val mockCisService: CisService = mock[CisService]
+    val mockAgentAuthorisationService: AgentAuthorisationService = mock[AgentAuthorisationService]
+    val controller = new ManageCisController(cc, new FakeAgentIdentifierAction(bodyParsers), mockCisService, mockAgentAuthorisationService)
+  }
+
   private trait BaseSetup {
     val mockCisService: CisService = mock[CisService]
-    val controller = new ManageCisController(cc, fakeIdentifierAction, mockCisService)
+    val mockAgentAuthorisationService: AgentAuthorisationService = mock[AgentAuthorisationService]
+    val controller = new ManageCisController(cc, fakeIdentifierAction, mockCisService, mockAgentAuthorisationService)
   }
 }

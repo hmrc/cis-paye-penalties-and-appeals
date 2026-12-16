@@ -20,8 +20,8 @@ import play.api.libs.json.{JsError, JsValue, Json}
 import play.api.mvc.{Action, ControllerComponents}
 import uk.gov.hmrc.play.bootstrap.backend.controller.BackendController
 import uk.gov.hmrc.cispayepenaltiesandappeals.controllers.actions.IdentifierAction
-import uk.gov.hmrc.cispayepenaltiesandappeals.models.{CreateAppealRequest, GetAppealablePenaltiesRequest, GetAppealablePenaltyRequest, GetTaxpayerRequest, GetPenaltyAllowedRequest}
-import uk.gov.hmrc.cispayepenaltiesandappeals.services.CisService
+import uk.gov.hmrc.cispayepenaltiesandappeals.models.{CreateAppealPayload, GetAppealablePenaltiesRequest, GetAppealablePenaltyRequest, GetTaxpayerRequest, GetPenaltyAllowedRequest}
+import uk.gov.hmrc.cispayepenaltiesandappeals.services.{AgentAuthorisationService, CisService}
 import uk.gov.hmrc.http.UpstreamErrorResponse
 
 import javax.inject.{Inject, Singleton}
@@ -31,26 +31,29 @@ import scala.concurrent.{ExecutionContext, Future}
 class ManageCisController @Inject()(
                                      cc: ControllerComponents,
                                      auth: IdentifierAction,
-                                     service: CisService
-                                   )(implicit ec: ExecutionContext) extends BackendController(cc) with Logging {
+                                     service: CisService,
+                                     override protected val agentAuthorisationService: AgentAuthorisationService
+                                   )(implicit ec: ExecutionContext) extends BackendController(cc) with AgentClientAccess with Logging {
 
 
   def createCisAppeal(): Action[JsValue] = auth.async(parse.json) { implicit request =>
     request.body
-      .validate[CreateAppealRequest]
+      .validate[CreateAppealPayload]
       .fold(
         errs =>
           Future.successful(BadRequest(Json.obj("message" -> "Invalid payload", "errors" -> JsError.toJson(errs)))),
         body =>
-          service
-            .createCisAppeal(body)
-            .map { result =>
-              Created(Json.toJson(result))
-            }
-            .recover { case t =>
-              logger.error("[ManageCisController][createCisAppeal] failed", t)
-              InternalServerError(Json.obj("message" -> "Unexpected error"))
-            }
+          withClientAccess(request, ClientService.Cis, body.hmrcOfficeNumber, body.schemeReferenceNumber) {
+            service
+              .createCisAppeal(body.toRequest)
+              .map { result =>
+                Created(Json.toJson(result))
+              }
+              .recover { case t =>
+                logger.error("[ManageCisController][createCisAppeal] failed", t)
+                InternalServerError(Json.obj("message" -> "Unexpected error"))
+              }
+          }
       )
   }
 
@@ -61,15 +64,17 @@ class ManageCisController @Inject()(
         errs =>
           Future.successful(BadRequest(Json.obj("message" -> "Invalid payload", "errors" -> JsError.toJson(errs)))),
         body =>
-          service
-            .getCisAppealablePenalties(body)
-            .map { result =>
-              Ok(Json.toJson(result))
-            }
-            .recover { case t =>
-              logger.error("[ManageCisController][getCisAppealablePenalties] failed", t)
-              InternalServerError(Json.obj("message" -> "Unexpected error"))
-            }
+          withClientAccess(request, ClientService.Cis, Some(body.hmrcOfficeNumber), Some(body.schemeReferenceNumber)) {
+            service
+              .getCisAppealablePenalties(body)
+              .map { result =>
+                Ok(Json.toJson(result))
+              }
+              .recover { case t =>
+                logger.error("[ManageCisController][getCisAppealablePenalties] failed", t)
+                InternalServerError(Json.obj("message" -> "Unexpected error"))
+              }
+          }
       )
   }
 
@@ -80,15 +85,17 @@ class ManageCisController @Inject()(
         errs =>
           Future.successful(BadRequest(Json.obj("message" -> "Invalid payload", "errors" -> JsError.toJson(errs)))),
         body =>
-          service
-            .getCisAppealablePenalty(body)
-            .map { result =>
-              Ok(Json.toJson(result))
-            }
-            .recover { case t =>
-              logger.error("[ManageCisController][getCisAppealablePenalty] failed", t)
-              InternalServerError(Json.obj("message" -> "Unexpected error"))
-            }
+          withClientAccess(request, ClientService.Cis, Some(body.hmrcOfficeNumber), Some(body.schemeReferenceNumber)) {
+            service
+              .getCisAppealablePenalty(body)
+              .map { result =>
+                Ok(Json.toJson(result))
+              }
+              .recover { case t =>
+                logger.error("[ManageCisController][getCisAppealablePenalty] failed", t)
+                InternalServerError(Json.obj("message" -> "Unexpected error"))
+              }
+          }
       )
   }
 
@@ -99,19 +106,21 @@ class ManageCisController @Inject()(
         errs =>
           Future.successful(BadRequest(Json.obj("message" -> "Invalid payload", "errors" -> JsError.toJson(errs)))),
         body =>
-          service
-            .getCisTaxpayer(body)
-            .map { result =>
-              Ok(Json.toJson(result))
-            }
-            .recover {
-              case e: UpstreamErrorResponse if e.statusCode == NOT_FOUND =>
-                logger.warn(s"[ManageCisController][getCisTaxpayer] CIS taxpayer not found: ${e.getMessage}")
-                NotFound(Json.obj("message" -> "CIS taxpayer not found"))
-              case t =>
-                logger.error("[ManageCisController][getCisTaxpayer] failed", t)
-                InternalServerError(Json.obj("message" -> "Unexpected error"))
-            }
+          withClientAccess(request, ClientService.Cis, Some(body.hmrcOfficeNumber), Some(body.schemeReferenceNumber)) {
+            service
+              .getCisTaxpayer(body)
+              .map { result =>
+                Ok(Json.toJson(result))
+              }
+              .recover {
+                case e: UpstreamErrorResponse if e.statusCode == NOT_FOUND =>
+                  logger.warn(s"[ManageCisController][getCisTaxpayer] CIS taxpayer not found: ${e.getMessage}")
+                  NotFound(Json.obj("message" -> "CIS taxpayer not found"))
+                case t =>
+                  logger.error("[ManageCisController][getCisTaxpayer] failed", t)
+                  InternalServerError(Json.obj("message" -> "Unexpected error"))
+              }
+          }
       )
   }
 
@@ -122,15 +131,17 @@ class ManageCisController @Inject()(
         errs =>
           Future.successful(BadRequest(Json.obj("message" -> "Invalid payload", "errors" -> JsError.toJson(errs)))),
         body =>
-          service
-            .getCisPenaltyAllowed(body)
-            .map { result =>
-              Ok(Json.toJson(result))
-            }
-            .recover { case t =>
-              logger.error("[ManageCisController][getCisPenaltyAllowed] failed", t)
-              InternalServerError(Json.obj("message" -> "Unexpected error"))
-            }
+          withClientAccess(request, ClientService.Cis, Some(f"${body.hmrcOfficeNumber}%03d"), Some(body.schemeReferenceNumber)) {
+            service
+              .getCisPenaltyAllowed(body)
+              .map { result =>
+                Ok(Json.toJson(result))
+              }
+              .recover { case t =>
+                logger.error("[ManageCisController][getCisPenaltyAllowed] failed", t)
+                InternalServerError(Json.obj("message" -> "Unexpected error"))
+              }
+          }
       )
   }
 }

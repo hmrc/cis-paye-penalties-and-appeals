@@ -28,6 +28,23 @@ object CreateAppealRequest {
   implicit val format: OFormat[CreateAppealRequest] = Json.format[CreateAppealRequest]
 }
 
+/** Body accepted by `POST /cis/appeal` and `POST /paye/appeal`.
+  *
+  * Only `penaltyId` goes on to RDS (see [[toRequest]]). The office number and reference are used to check that an agent
+  * acts for the client, so an agent must send them and an organisation can leave them out.
+  */
+case class CreateAppealPayload(
+                                penaltyId: Long,
+                                hmrcOfficeNumber: Option[String] = None,
+                                schemeReferenceNumber: Option[String] = None
+                              ) {
+  def toRequest: CreateAppealRequest = CreateAppealRequest(penaltyId)
+}
+
+object CreateAppealPayload {
+  implicit val format: OFormat[CreateAppealPayload] = Json.format[CreateAppealPayload]
+}
+
 case class CreateAppealResponse(
                                    created: Boolean
                                  )

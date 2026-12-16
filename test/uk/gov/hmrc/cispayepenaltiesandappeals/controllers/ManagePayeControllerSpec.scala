@@ -17,14 +17,15 @@
 package uk.gov.hmrc.cispayepenaltiesandappeals.controllers
 
 import org.mockito.ArgumentMatchers.{any, eq as eqTo}
-import org.mockito.Mockito.{verify, when}
-import play.api.http.Status.{BAD_REQUEST, CREATED, INTERNAL_SERVER_ERROR, NOT_FOUND, OK, SERVICE_UNAVAILABLE}
+import org.mockito.Mockito.{verify, verifyNoInteractions, when}
+import play.api.http.Status.{BAD_REQUEST, CREATED, FORBIDDEN, INTERNAL_SERVER_ERROR, NOT_FOUND, OK, SERVICE_UNAVAILABLE}
 import play.api.libs.json.Json
 import play.api.mvc.Result
 import play.api.test.Helpers.{contentAsJson, status}
 import uk.gov.hmrc.cispayepenaltiesandappeals.base.SpecBase
+import uk.gov.hmrc.cispayepenaltiesandappeals.controllers.actions.FakeAgentIdentifierAction
 import uk.gov.hmrc.cispayepenaltiesandappeals.models.*
-import uk.gov.hmrc.cispayepenaltiesandappeals.services.PayeService
+import uk.gov.hmrc.cispayepenaltiesandappeals.services.{AgentAuthorisationService, PayeService}
 import uk.gov.hmrc.http.{HeaderCarrier, UpstreamErrorResponse}
 
 import java.time.LocalDate
@@ -268,8 +269,53 @@ class ManagePayeControllerSpec extends SpecBase {
     }
   }
 
+  "ManagePayeController when called by an agent" - {
+
+    val client = AgentAuthoriseRequest("123", "AB456")
+
+    "return 403 and not call the service when the agent does not act for the client" in new AgentSetup {
+      when(mockAgentAuthorisationService.authorisePayeAgent(any[String], any[String], any[AgentAuthoriseRequest])(any[HeaderCarrier]))
+        .thenReturn(Future.successful(AgentAuthorisationResult.NotAuthorised(AgentAuthorisationResult.NoClientRelationship)))
+
+      val result: Future[Result] =
+        controller.getPayeAppealablePenalties()(fakeRequest.withBody(Json.toJson(GetAppealablePenaltiesRequest("123", "AB456", 1L, 10L))))
+
+      status(result) mustBe FORBIDDEN
+      verifyNoInteractions(mockPayeService)
+    }
+
+    "call the service when the agent acts for the client, using the PAYE check" in new AgentSetup {
+      when(mockAgentAuthorisationService.authorisePayeAgent(eqTo("123456"), eqTo("cred-1"), eqTo(client))(any[HeaderCarrier]))
+        .thenReturn(Future.successful(AgentAuthorisationResult.Authorised))
+      when(mockPayeService.getPayeAppealablePenalties(any[GetAppealablePenaltiesRequest])(any[HeaderCarrier]))
+        .thenReturn(Future.successful(GetAppealablePenaltiesResponse(total = 0, appealablePenalties = List.empty)))
+
+      val result: Future[Result] =
+        controller.getPayeAppealablePenalties()(fakeRequest.withBody(Json.toJson(GetAppealablePenaltiesRequest("123", "AB456", 1L, 10L))))
+
+      status(result) mustBe OK
+      verify(mockAgentAuthorisationService, org.mockito.Mockito.never())
+        .authoriseCisAgent(any[String], any[String], any[AgentAuthoriseRequest])(any[HeaderCarrier])
+    }
+
+    "return 400 and not call the service when an agent creates an appeal without naming the client" in new AgentSetup {
+      val result: Future[Result] = controller.createPayeAppeal()(fakeRequest.withBody(Json.obj("penaltyId" -> 1L)))
+
+      status(result) mustBe BAD_REQUEST
+      verifyNoInteractions(mockPayeService)
+      verifyNoInteractions(mockAgentAuthorisationService)
+    }
+  }
+
+  private trait AgentSetup {
+    val mockPayeService: PayeService = mock[PayeService]
+    val mockAgentAuthorisationService: AgentAuthorisationService = mock[AgentAuthorisationService]
+    val controller = new ManagePayeController(cc, new FakeAgentIdentifierAction(bodyParsers), mockPayeService, mockAgentAuthorisationService)
+  }
+
   private trait BaseSetup {
     val mockPayeService: PayeService = mock[PayeService]
-    val controller = new ManagePayeController(cc, fakeIdentifierAction, mockPayeService)
+    val mockAgentAuthorisationService: AgentAuthorisationService = mock[AgentAuthorisationService]
+    val controller = new ManagePayeController(cc, fakeIdentifierAction, mockPayeService, mockAgentAuthorisationService)
   }
 }
