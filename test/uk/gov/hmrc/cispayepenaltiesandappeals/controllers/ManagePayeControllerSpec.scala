@@ -305,6 +305,44 @@ class ManagePayeControllerSpec extends SpecBase {
       verifyNoInteractions(mockPayeService)
       verifyNoInteractions(mockAgentAuthorisationService)
     }
+
+    "send only the penalty id on to the service when an agent creates an appeal" in new AgentSetup {
+      when(mockAgentAuthorisationService.authorisePayeAgent(eqTo("123456"), eqTo("cred-1"), eqTo(client))(any[HeaderCarrier]))
+        .thenReturn(Future.successful(AgentAuthorisationResult.Authorised))
+      when(mockPayeService.createPayeAppeal(any[CreateAppealRequest])(any[HeaderCarrier]))
+        .thenReturn(Future.successful(CreateAppealResponse(created = true)))
+
+      val body = Json.obj("penaltyId" -> 1L, "hmrcOfficeNumber" -> "123", "schemeReferenceNumber" -> "AB456")
+      val result: Future[Result] = controller.createPayeAppeal()(fakeRequest.withBody(body))
+
+      status(result) mustBe CREATED
+      verify(mockPayeService).createPayeAppeal(eqTo(CreateAppealRequest(penaltyId = 1L)))(any[HeaderCarrier])
+    }
+
+    "check access-allowed with a three digit office number" in new AgentSetup {
+      when(mockAgentAuthorisationService.authorisePayeAgent(any[String], any[String], any[AgentAuthoriseRequest])(any[HeaderCarrier]))
+        .thenReturn(Future.successful(AgentAuthorisationResult.Authorised))
+      when(mockPayeService.getPayePenaltyAllowed(any[GetPenaltyAllowedRequest])(any[HeaderCarrier]))
+        .thenReturn(Future.successful(GetPenaltyAllowedResponse(allowed = true)))
+
+      val result: Future[Result] =
+        controller.getPayePenaltyAllowed()(fakeRequest.withBody(Json.toJson(GetPenaltyAllowedRequest(12L, "AB456", 1L))))
+
+      status(result) mustBe OK
+      verify(mockAgentAuthorisationService)
+        .authorisePayeAgent(eqTo("123456"), eqTo("cred-1"), eqTo(AgentAuthoriseRequest("012", "AB456")))(any[HeaderCarrier])
+    }
+
+    "return 500, not a pass, when the client check fails upstream" in new AgentSetup {
+      when(mockAgentAuthorisationService.authorisePayeAgent(any[String], any[String], any[AgentAuthoriseRequest])(any[HeaderCarrier]))
+        .thenReturn(Future.failed(new RuntimeException("rds down")))
+
+      val result: Future[Result] =
+        controller.getPayeTaxpayer()(fakeRequest.withBody(Json.toJson(GetTaxpayerRequest("123", "AB456"))))
+
+      status(result) mustBe INTERNAL_SERVER_ERROR
+      verifyNoInteractions(mockPayeService)
+    }
   }
 
   private trait AgentSetup {
