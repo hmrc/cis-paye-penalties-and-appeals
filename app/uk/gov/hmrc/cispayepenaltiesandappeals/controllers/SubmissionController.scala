@@ -20,7 +20,7 @@ import play.api.libs.json.{JsError, JsValue, Json}
 import play.api.mvc.{Action, ControllerComponents}
 import uk.gov.hmrc.cispayepenaltiesandappeals.controllers.actions.IdentifierAction
 import uk.gov.hmrc.cispayepenaltiesandappeals.models.*
-import uk.gov.hmrc.cispayepenaltiesandappeals.services.SubmissionService
+import uk.gov.hmrc.cispayepenaltiesandappeals.services.{AgentAuthorisationService, SubmissionService}
 import uk.gov.hmrc.play.bootstrap.backend.controller.BackendController
 
 import javax.inject.{Inject, Singleton}
@@ -30,8 +30,9 @@ import scala.concurrent.{ExecutionContext, Future}
 class SubmissionController @Inject()(
                                      cc: ControllerComponents,
                                      auth: IdentifierAction,
-                                     service: SubmissionService
-                                   )(implicit ec: ExecutionContext) extends BackendController(cc) with Logging {
+                                     service: SubmissionService,
+                                     override protected val agentAuthorisationService: AgentAuthorisationService
+                                   )(implicit ec: ExecutionContext) extends BackendController(cc) with AgentClientAccess with Logging {
 
   def submitCisAppeal: Action[JsValue] = auth.async(parse.json) { implicit request =>
     request.body
@@ -40,19 +41,21 @@ class SubmissionController @Inject()(
         errs =>
           Future.successful(BadRequest(Json.obj("message" -> "Invalid payload", "errors" -> JsError.toJson(errs)))),
         body =>
-          service
-            .submitCisAppeal(body, request.affinityGroup, request.credentialId)
-            .map { result =>
-              Ok(Json.toJson(result))
-            }
-            .recover {
-              case e: IllegalArgumentException =>
-                logger.error("[SubmissionController][submitCisPenalty] failed", e)
-                BadRequest(Json.obj("error" -> e.getMessage))
-              case t =>
-                logger.error("[SubmissionController][submitCisPenalty] failed", t)
-                InternalServerError(Json.obj("message" -> "Unexpected error"))
-            }
+          withClientAccess(request, ClientService.Cis, body.hmrcOfficeNumber, body.schemeReferenceNumber) {
+            service
+              .submitCisAppeal(body, request.affinityGroup, request.credentialId)
+              .map { result =>
+                Ok(Json.toJson(result))
+              }
+              .recover {
+                case e: IllegalArgumentException =>
+                  logger.error("[SubmissionController][submitCisAppeal] failed", e)
+                  BadRequest(Json.obj("error" -> e.getMessage))
+                case t =>
+                  logger.error("[SubmissionController][submitCisAppeal] failed", t)
+                  InternalServerError(Json.obj("message" -> "Unexpected error"))
+              }
+          }
       )
   }
 }

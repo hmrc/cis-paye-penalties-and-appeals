@@ -20,9 +20,10 @@ import play.api.Logging
 import uk.gov.hmrc.auth.core.*
 import play.api.mvc.*
 import play.api.mvc.Results.Forbidden
-import uk.gov.hmrc.auth.core.AffinityGroup.Organisation
+import uk.gov.hmrc.auth.core.AffinityGroup.{Agent, Organisation}
 import uk.gov.hmrc.auth.core.retrieve.v2.Retrievals
 import uk.gov.hmrc.cispayepenaltiesandappeals.models.auth.IdentifierRequest
+import uk.gov.hmrc.cispayepenaltiesandappeals.utils.EnrolmentHelper
 import uk.gov.hmrc.http.HeaderCarrier
 import uk.gov.hmrc.play.http.HeaderCarrierConverter
 import uk.gov.hmrc.auth.core.retrieve.{Credentials, ~}
@@ -43,10 +44,21 @@ class AuthenticatedIdentifierAction @Inject()(
     authorised()
       .retrieve(
         Retrievals.affinityGroup and
-        Retrievals.credentials
+        Retrievals.credentials and
+        Retrievals.allEnrolments
       ) {
-        case Some(Organisation) ~ Some(Credentials(credId, _)) =>
+        case Some(Organisation) ~ Some(Credentials(credId, _)) ~ _ =>
           block(IdentifierRequest(request, Organisation, credId))
+        // An agent needs an activated IR-PAYE-AGENT enrolment. Whether they act for the client in the request is
+        // checked by the controller, because the client is in the request body.
+        case Some(Agent) ~ Some(Credentials(credId, _)) ~ enrolments =>
+          EnrolmentHelper.irAgentReference(enrolments) match {
+            case Some(irAgentId) =>
+              block(IdentifierRequest(request, Agent, credId, Some(irAgentId)))
+            case None            =>
+              logger.warn("[AuthenticatedIdentifierAction][authorised] - Agent has no activated IR-PAYE-AGENT enrolment with a valid IRAgentReference")
+              Future.successful(Forbidden)
+          }
         case _ =>
           throw InternalError("Authentication error: expected affinity group not found")
 

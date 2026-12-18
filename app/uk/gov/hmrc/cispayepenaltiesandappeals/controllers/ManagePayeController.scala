@@ -21,7 +21,7 @@ import play.api.mvc.{Action, ControllerComponents}
 import uk.gov.hmrc.play.bootstrap.backend.controller.BackendController
 import uk.gov.hmrc.cispayepenaltiesandappeals.controllers.actions.IdentifierAction
 import uk.gov.hmrc.cispayepenaltiesandappeals.models.*
-import uk.gov.hmrc.cispayepenaltiesandappeals.services.PayeService
+import uk.gov.hmrc.cispayepenaltiesandappeals.services.{AgentAuthorisationService, PayeService}
 import uk.gov.hmrc.http.UpstreamErrorResponse
 
 import javax.inject.{Inject, Singleton}
@@ -31,25 +31,28 @@ import scala.concurrent.{ExecutionContext, Future}
 class ManagePayeController @Inject()(
                                      cc: ControllerComponents,
                                      auth: IdentifierAction,
-                                     service: PayeService
-                                   )(implicit ec: ExecutionContext) extends BackendController(cc) with Logging {
+                                     service: PayeService,
+                                     override protected val agentAuthorisationService: AgentAuthorisationService
+                                   )(implicit ec: ExecutionContext) extends BackendController(cc) with AgentClientAccess with Logging {
   
   def createPayeAppeal(): Action[JsValue] = auth.async(parse.json) { implicit request =>
     request.body
-      .validate[CreateAppealRequest]
+      .validate[CreateAppealPayload]
       .fold(
         errs =>
           Future.successful(BadRequest(Json.obj("message" -> "Invalid payload", "errors" -> JsError.toJson(errs)))),
         body =>
-          service
-            .createPayeAppeal(body)
-            .map { result =>
-              Created(Json.toJson(result))
-            }
-            .recover { case t =>
-              logger.error("[ManagePayeController][createPayeAppeal] failed", t)
-              InternalServerError(Json.obj("message" -> "Unexpected error"))
-            }
+          withClientAccess(request, ClientService.Paye, body.hmrcOfficeNumber, body.schemeReferenceNumber) {
+            service
+              .createPayeAppeal(body.toRequest)
+              .map { result =>
+                Created(Json.toJson(result))
+              }
+              .recover { case t =>
+                logger.error("[ManagePayeController][createPayeAppeal] failed", t)
+                InternalServerError(Json.obj("message" -> "Unexpected error"))
+              }
+          }
       )
   }
 
@@ -60,15 +63,17 @@ class ManagePayeController @Inject()(
         errs =>
           Future.successful(BadRequest(Json.obj("message" -> "Invalid payload", "errors" -> JsError.toJson(errs)))),
         body =>
-          service
-            .getPayeAppealablePenalties(body)
-            .map { result =>
-              Ok(Json.toJson(result))
-            }
-            .recover { case t =>
-              logger.error("[ManagePayeController][getPayeAppealablePenalties] failed", t)
-              InternalServerError(Json.obj("message" -> "Unexpected error"))
-            }
+          withClientAccess(request, ClientService.Paye, Some(body.hmrcOfficeNumber), Some(body.schemeReferenceNumber)) {
+            service
+              .getPayeAppealablePenalties(body)
+              .map { result =>
+                Ok(Json.toJson(result))
+              }
+              .recover { case t =>
+                logger.error("[ManagePayeController][getPayeAppealablePenalties] failed", t)
+                InternalServerError(Json.obj("message" -> "Unexpected error"))
+              }
+          }
       )
   }
 
@@ -79,15 +84,17 @@ class ManagePayeController @Inject()(
         errs =>
           Future.successful(BadRequest(Json.obj("message" -> "Invalid payload", "errors" -> JsError.toJson(errs)))),
         body =>
-          service
-            .getPayeAppealablePenalty(body)
-            .map { result =>
-              Ok(Json.toJson(result))
-            }
-            .recover { case t =>
-              logger.error("[PayeController][getPayeAppealablePenalty] failed", t)
-              InternalServerError(Json.obj("message" -> "Unexpected error"))
-            }
+          withClientAccess(request, ClientService.Paye, Some(body.hmrcOfficeNumber), Some(body.schemeReferenceNumber)) {
+            service
+              .getPayeAppealablePenalty(body)
+              .map { result =>
+                Ok(Json.toJson(result))
+              }
+              .recover { case t =>
+                logger.error("[PayeController][getPayeAppealablePenalty] failed", t)
+                InternalServerError(Json.obj("message" -> "Unexpected error"))
+              }
+          }
       )
   }
 
@@ -98,19 +105,21 @@ class ManagePayeController @Inject()(
         errs =>
           Future.successful(BadRequest(Json.obj("message" -> "Invalid payload", "errors" -> JsError.toJson(errs)))),
         body =>
-          service
-            .getPayeTaxpayer(body)
-            .map { result =>
-              Ok(Json.toJson(result))
-            }
-            .recover {
-              case e: UpstreamErrorResponse if e.statusCode == NOT_FOUND =>
-                logger.warn(s"[ManagePayeController][getPayeTaxpayer] PAYE taxpayer not found: ${e.getMessage}")
-                NotFound(Json.obj("message" -> "PAYE taxpayer not found"))
-              case t =>
-                logger.error("[ManagePayeController][getPayeTaxpayer] failed", t)
-                InternalServerError(Json.obj("message" -> "Unexpected error"))
-            }
+          withClientAccess(request, ClientService.Paye, Some(body.hmrcOfficeNumber), Some(body.schemeReferenceNumber)) {
+            service
+              .getPayeTaxpayer(body)
+              .map { result =>
+                Ok(Json.toJson(result))
+              }
+              .recover {
+                case e: UpstreamErrorResponse if e.statusCode == NOT_FOUND =>
+                  logger.warn(s"[ManagePayeController][getPayeTaxpayer] PAYE taxpayer not found: ${e.getMessage}")
+                  NotFound(Json.obj("message" -> "PAYE taxpayer not found"))
+                case t =>
+                  logger.error("[ManagePayeController][getPayeTaxpayer] failed", t)
+                  InternalServerError(Json.obj("message" -> "Unexpected error"))
+              }
+          }
       )
   }
 
@@ -121,15 +130,17 @@ class ManagePayeController @Inject()(
         errs =>
           Future.successful(BadRequest(Json.obj("message" -> "Invalid payload", "errors" -> JsError.toJson(errs)))),
         body =>
-          service
-            .getPayePenaltyAllowed(body)
-            .map { result =>
-              Ok(Json.toJson(result))
-            }
-            .recover { case t =>
-              logger.error("[ManagePayeController][getPayePenaltyAllowed] failed", t)
-              InternalServerError(Json.obj("message" -> "Unexpected error"))
-            }
+          withClientAccess(request, ClientService.Paye, Some(f"${body.hmrcOfficeNumber}%03d"), Some(body.schemeReferenceNumber)) {
+            service
+              .getPayePenaltyAllowed(body)
+              .map { result =>
+                Ok(Json.toJson(result))
+              }
+              .recover { case t =>
+                logger.error("[ManagePayeController][getPayePenaltyAllowed] failed", t)
+                InternalServerError(Json.obj("message" -> "Unexpected error"))
+              }
+          }
       )
   }
 }
